@@ -20,7 +20,7 @@ RUN uv sync --locked --no-dev
 
 FROM base AS runtime
 COPY --from=deps /opt/venv /opt/venv
-COPY api/src src
+COPY --exclude=**/tests api/src src
 COPY api/alembic.ini .
 COPY api/migrations migrations
 USER app

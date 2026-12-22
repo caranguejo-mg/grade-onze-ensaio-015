@@ -21,3 +21,11 @@ COPY --from=dev --chown=pwuser:pwuser /app/web ./
 USER pwuser
 ENV PATH="/app/web/node_modules/.bin:$PATH"
 CMD ["playwright","test"]
+
+FROM dev AS build
+RUN vp build
+
+FROM base AS runtime
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+COPY --from=build /app/web/.output ./.output
+CMD ["node", ".output/server/index.mjs"]
