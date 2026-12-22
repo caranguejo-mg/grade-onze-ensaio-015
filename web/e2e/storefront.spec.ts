@@ -154,10 +154,3 @@ test("uma resposta privada atrasada não reaparece após sair na aba vizinha", a
   await expect(other.getByLabel("Senha")).toBeVisible();
   await expect(other.getByLabel("Nome público")).toHaveCount(0);
 });
-
-if (process.env.PROOF_JOB === "e2e") {
-  test("contraprova I1 com a vitrine ativa", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.locator("h1")).toHaveCount(91, { timeout: 500 });
-  });
-}

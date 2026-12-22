@@ -88,6 +88,7 @@ for service in api worker migrate web; do
   echo "$service $image $(docker inspect -f '{{.Image}}' "$id")"
 done
 smoke stop web worker api db
+smoke logs --no-color api 2>&1 | grep -F 'Application shutdown complete.'
 for service in web worker api db; do
   status=$(docker inspect -f '{{.State.ExitCode}}' "$(smoke ps -aq "$service")")
   echo "$service TERM $status"

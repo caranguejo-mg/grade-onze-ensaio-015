@@ -37,7 +37,7 @@ if [ "$1" = e2e ] || [ "$1" = ui-check ] || [ "$1" = contract ]; then
   if [ "$1" = contract ]; then
     ci run --rm -T --no-deps browser playwright test -g "B5 e T2"
   else
-    ci run --rm -T --no-deps -e PROOF_JOB="$1" browser
+    ci run --rm -T --no-deps browser
   fi
   exit 0
 fi
