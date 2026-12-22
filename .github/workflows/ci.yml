@@ -104,13 +104,15 @@ jobs:
         run: ./dev scan
       - id: digest
         if: github.event_name == 'push'
-        run: echo "hash=$(sha256sum .local/images/seal | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "hash=$(sha256sum .local/images/seal | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          mv .local/images transport
       - id: bundle
         if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: images-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .local/images/
+          path: transport/
           if-no-files-found: error
           retention-days: 1
           compression-level: 1
@@ -125,9 +127,11 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          jq -e '
+          jq -e --arg event "$GITHUB_EVENT_NAME" '
             (keys == ["build","contract","e2e","integration","quality","ui","unit"]) and
-            all(.[]; .result == "success" and .outputs.proof == "success")
+            all(.[]; .result == "success" and .outputs.proof == "success") and
+            ($event != "push" or ((.build.outputs.artifact | test("^[0-9]+$")) and
+                                  (.build.outputs.checksum | test("^[a-f0-9]{64}$"))))
           ' <<< "$RESULTS"
   delivery:
     if: >-

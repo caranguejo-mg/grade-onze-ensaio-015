@@ -158,6 +158,6 @@ test("uma resposta privada atrasada não reaparece após sair na aba vizinha", a
 if (process.env.PROOF_JOB === "e2e") {
   test("contraprova I1 com a vitrine ativa", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("html")).toHaveAttribute("lang", "falha-deliberada", { timeout: 500 });
+    await expect(page.locator("h1")).toHaveCount(91, { timeout: 500 });
   });
 }
