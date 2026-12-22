@@ -17,10 +17,12 @@ COPY --chown=app:app api/ ./
 FROM tools AS deps
 COPY --chown=app:app api/pyproject.toml api/uv.lock ./
 RUN uv sync --locked --no-dev
+COPY --chown=app:app api/src src
+RUN find src -type d -name tests -prune -exec rm -rf {} +
 
 FROM base AS runtime
 COPY --from=deps /opt/venv /opt/venv
-COPY --exclude=**/tests api/src src
+COPY --from=deps /app/api/src src
 COPY api/alembic.ini .
 COPY api/migrations migrations
 USER app
