@@ -10,7 +10,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   validate:
-    if: false
     name: Conventional title
     runs-on: ubuntu-24.04
     timeout-minutes: 2
