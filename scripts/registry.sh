@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Executado apenas pelo workflow reutilizável em runner hospedado pelo GitHub.
 set -euo pipefail
+. ./scripts/guard.sh
 repo=caranguejo-mg/grade-onze
 [[ "$GITHUB_REPOSITORY" == "$repo" && "$GITHUB_REF" == refs/heads/main ]]
 [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_PROTECTED" == true ]]
 [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
 current() {
-  test "$(gh api "repos/$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+  remote=$(gh api "repos/$repo/commits/main" --jq .sha)
+  require_same "$remote" "$GITHUB_SHA" SHA
 }
 current
 printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
@@ -14,7 +16,7 @@ trap 'docker logout ghcr.io >/dev/null' EXIT
 manifest=release/manifest.json
 if [[ "$1" == publish ]]; then
   mkdir release
-  cp .local/images/{*.sbom.json,*.findings,checksums,*.id,schema,contract,version} release/
+  cp .local/images/{*.sbom.json,*.findings,seal,checksums,*.id,schema,contract,version} release/
   tag=$(cat .local/images/tag)
   for service in api web; do
     target="ghcr.io/$repo-$service:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -34,7 +36,7 @@ if [[ "$1" == publish ]]; then
       contract:$contract,version:$version,schema:$schema,files:$files,
       platform:"linux/amd64",ci:"CI required: success"}' > "$manifest"
 elif [[ "$1" == verify ]]; then
-  test "$(sha256sum "$manifest" | cut -d' ' -f1)" = "$EXPECTED_MANIFEST"
+  require_same "$EXPECTED_MANIFEST" "$(sha256sum "$manifest" | cut -d' ' -f1)" manifesto
   test "$(sha256sum release/checksums | cut -d' ' -f1)" = "$(jq -r .files "$manifest")"
   jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
     --arg contract "$(sha256sum contracts/openapi.json | cut -d' ' -f1)" \

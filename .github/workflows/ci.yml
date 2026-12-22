@@ -104,7 +104,7 @@ jobs:
         run: ./dev scan
       - id: digest
         if: github.event_name == 'push'
-        run: echo "hash=$(sha256sum .local/images/checksums | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        run: echo "hash=$(sha256sum .local/images/seal | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - id: bundle
         if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

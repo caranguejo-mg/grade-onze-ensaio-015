@@ -7,12 +7,7 @@ mkdir -p "$bundle"
 digest() {
   if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi
 }
-check() {
-  if [ "$1" != "$2" ] || [ -z "$1" ]; then
-    echo "Entrega recusada. Divergência em $3." >&2
-    exit 1
-  fi
-}
+. ./scripts/guard.sh
 inspect() {
   docker image inspect -f '{{.Id}} {{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}} {{.Config.User}}' "$1"
 }
@@ -21,7 +16,7 @@ identity() {
   user=app
   if [ "$2" = web ]; then user=node; fi
   expected="$(cat "$bundle/$2.id") linux/amd64 $revision $user"
-  check "$observed" "$expected" "$2"
+  require_same "$observed" "$expected" "$2"
 }
 metadata() {
   docker run --rm --network none "$API_IMAGE" alembic heads | awk '/\(head\)/ { print $1 }' > "$bundle/schema"
@@ -50,9 +45,9 @@ sums() {
   done
 }
 load_images() {
-  check "$(sums)" "$(cat "$bundle/checksums")" transporte
-  check "$(cat "$bundle/revision")" "$revision" SHA
-  check "$(digest contracts/openapi.json)" "$(cat "$bundle/contract")" OpenAPI
+  require_same "$(sums)" "$(cat "$bundle/checksums")" transporte
+  require_same "$(cat "$bundle/revision")" "$revision" SHA
+  require_same "$(digest contracts/openapi.json)" "$(cat "$bundle/contract")" OpenAPI
   for service in api web; do
     docker load -i "$bundle/$service.tar"
     identity "grade-$service:$label" "$service"
@@ -85,9 +80,31 @@ case "$1" in
     sums > "$bundle/checksums"
     SCHEMA_HEAD=$(cat "$bundle/schema")
     sh scripts/smoke.sh
+    sh scripts/images.sh probe
+    ;;
+  probe)
+    # Check the same rejection paths on a disposable copy, before docker load or migration.
+    temp=$(mktemp -d)
+    trap 'rm -rf "$temp"' EXIT
+    cp "$bundle"/*.id "$bundle"/tag "$bundle"/schema "$bundle"/revision "$bundle"/contract \
+      "$bundle"/version "$temp/"
+    cp "$bundle/api.tar" "$temp/api.tar"
+    cp "$bundle/web.tar" "$temp/web.tar"
+    bundle=$temp
+    sums > "$temp/checksums"
+    label=$(cat "$temp/tag")
+    # Export the same API configuration under a second tag, as a different transport.
+    docker tag "grade-api:$label" "grade-api:probe-$label"
+    docker save -o "$temp/api.tar" "grade-api:probe-$label"
+    docker image rm "grade-api:probe-$label" >/dev/null
+    if (load_images) 2>"$temp/error"; then exit 1; fi
+    grep -F 'Divergência em transporte' "$temp/error"
+    if (require_same "$revision" "obsolete" SHA); then exit 1; fi
+    if (require_same "authorized" "replacement" manifesto); then exit 1; fi
     ;;
   load)
-    check "$(digest "$bundle/checksums" | cut -d' ' -f1)" "$EXPECTED" checksums
+    require_same "$EXPECTED" "$(digest "$bundle/seal" | cut -d' ' -f1)" seal
+    sha256sum --check "$bundle/seal"
     label=$(cat "$bundle/tag")
     load_images
     ;;
@@ -97,6 +114,14 @@ case "$1" in
     SCHEMA_HEAD=$(cat "$bundle/schema")
     sh scripts/smoke.sh
     ;;
-  scan) inventory ;;
+  scan)
+    inventory
+    for file in api web; do
+      test -s "$bundle/$file.sbom.json"
+      test -f "$bundle/$file.findings"
+    done
+    digest "$bundle/checksums" > "$bundle/seal"
+    for file in "$bundle"/*.sbom.json "$bundle"/*.findings; do digest "$file" >> "$bundle/seal"; done
+    ;;
   *) exit 2 ;;
 esac
