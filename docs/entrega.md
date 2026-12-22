@@ -20,7 +20,7 @@ Comece em um clone limpo do SHA de interesse com Git, Docker e Compose. Mantenha
 
 Se as redes automáticas do Docker se esgotarem, escolha duas faixas privadas livres para `SMOKE_DATA_SUBNET` e `SMOKE_EDGE_SUBNET`, diferentes das [redes de desenvolvimento e teste](desenvolvimento.md). A aplicação recebe TERM antes do PostgreSQL. O Uvicorn pode finalizar com 143 após o encerramento gracioso. Uma falha causa a remoção apenas dos recursos da simulação. O build usa um estágio intermediário para excluir a suíte Python porque o BuildKit do runner rejeitou `COPY --exclude`.
 
-A primeira base não tem contrato ou revisão anterior. A comparação com o contrato passa a ocorrer a partir do segundo PR. O primeiro esquema é `0001_platform`. Ao introduzir a segunda revisão, acrescentar o ensaio com dados da primeira. Compras, lançamentos financeiros e sua recuperação começam com os módulos correspondentes.
+A primeira base não tem contrato ou revisão anterior. A comparação com o contrato passa a ocorrer a partir do segundo PR. Na restauração, o [PostgreSQL pode aceitar leituras durante a recuperação](https://www.postgresql.org/docs/current/hot-standby.html). Quando a inicialização passar e a conferência seguinte falhar, reproduza com `./dev restore-test` e confira a saída de `pg_is_in_recovery()`. O auxiliar tem até 50 tentativas para sair da recuperação antes da comparação das lojas, dos recibos e da revogação das sessões. O primeiro esquema é `0001_platform`. Ao introduzir a segunda revisão, acrescentar o ensaio com dados da primeira. Compras, lançamentos financeiros e sua recuperação começam com os módulos correspondentes.
 
 ## Proteção da main
 
